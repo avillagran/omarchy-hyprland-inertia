@@ -49,6 +49,7 @@ if flag then flag:close(); hl.plugin.load("LIB") end
 hl.monitor({ output = "", mode = "1280x800@60", position = "0x0", scale = 1 })
 hl.config({ animations = { enabled = false }, input = { follow_mouse = 1, touchpad = { scroll_factor = 0.4 } },
   misc = { disable_hyprland_logo = true, disable_splash_rendering = true } })
+hl.window_rule({ match = { class = "^foot$" }, scroll_touchpad = 1.5 })
 '''.replace('FLAG', str(flag)).replace('LIB', str(lib)))
   env = dict(os.environ, XDG_RUNTIME_DIR=str(scratch), AQ_BACKEND='wayland', WAYLAND_DISPLAY=parent_display,
              HYPRLAND_NO_SD_NOTIFY='1', HYPRLAND_NO_SD_VARS='1')
@@ -150,6 +151,15 @@ hl.config({ animations = { enabled = false }, input = { follow_mouse = 1, touchp
     tlog = probe('Alacritty')
     _, after, _ = gesture(tlog, ['stop 0'])
     check('terminal (Alacritty) coasts', len(after) >= 5, f'({len(after)})')
+    probes[-1].terminate(); probes[-1].wait()
+    time.sleep(.3)
+
+    # A scroll_touchpad window rule (1.5 here, 0.4 globally) sets the coast's speed too.
+    flog = probe('foot')
+    real, after, _ = gesture(flog, ['stop 0'])
+    last, first = float(real[-1].split()[3]), float(after[0].split()[3]) if after else 0
+    # Fingers send 8 units per 8 ms, the coast one frame per ~16 ms: about twice the delta.
+    check('coast follows a scroll_touchpad window rule', abs(last - 12) < 0.5 and first > last, f'(finger {last:.1f}, first coast frame {first:.1f})')
     probes[-1].terminate(); probes[-1].wait()
     time.sleep(.3)
 
