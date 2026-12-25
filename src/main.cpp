@@ -72,17 +72,20 @@ void startCoast(Clock::time_point now) {
     tickTime = now;
     wl_event_source_timer_update(timer, 16);
 }
-bool allowed(Source from) {
-    // Browsers already coast after a touchpad flick, so they keep their own
-    // there. They have no wheel inertia, and terminals have none at all.
-    // Never emit without a target.
+PHLWINDOW scrolledWindow() {
     const auto surface = g_pSeatManager->m_state.pointerFocus.lock();
-    if (!surface) return false;
+    if (!surface) return nullptr;
     // The window under the pointer, even when it opened under a still cursor.
     // Popups and subsurfaces fall back to the last window the mouse focused.
     const auto hl = Desktop::View::CWLSurface::fromResource(surface);
     auto window = hl ? Desktop::View::CWindow::fromView(hl->view()) : nullptr;
-    if (!window) window = g_pInputManager->m_lastMouseFocus.lock();
+    return window ? window : g_pInputManager->m_lastMouseFocus.lock();
+}
+bool allowed(Source from) {
+    // Browsers already coast after a touchpad flick, so they keep their own
+    // there. They have no wheel inertia, and terminals have none at all.
+    // Never emit without a target.
+    const auto window = scrolledWindow();
     if (!window) return false;
     if (from == Source::Wheel || (allAppsOption && allAppsOption->value())) return true;
     std::string cls = window->metadata().appID();
@@ -103,7 +106,13 @@ int tick(void*) {
     const bool wheel = source == Source::Wheel;
     // Wheel coasting goes out as continuous scrolling: smooth frames, no notches.
     const auto axisSource = wheel ? WL_POINTER_AXIS_SOURCE_CONTINUOUS : WL_POINTER_AXIS_SOURCE_FINGER;
-    const double factor = wheel ? *mouseFactor : *touchpadFactor;
+    double factor = wheel ? *mouseFactor : *touchpadFactor;
+    // A scroll_touchpad / scroll_mouse window rule replaces the global factor,
+    // so the coast has to follow it to go on at the speed the fingers had.
+    if (const auto window = scrolledWindow()) {
+        if (wheel && window->isScrollMouseOverridden()) factor = window->getScrollMouse();
+        else if (!wheel && window->isScrollTouchpadOverridden()) factor = window->getScrollTouchpad();
+    }
     for (unsigned i = 0; i < 2; ++i) {
         const auto delta = axes[i].tick(dt, coastMs());
         if (delta != 0)

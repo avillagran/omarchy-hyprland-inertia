@@ -19,7 +19,8 @@ sends the window under the pointer a few more scroll frames.
   Vivaldi, LibreWolf, Zen), unless `all_apps` is on. They have no wheel
   inertia, so the mouse wheel coasts there too. Terminals have no inertia of
   their own and always coast.
-- Scroll speed follows `input:touchpad:scroll_factor` and `input:scroll_factor`.
+- Scroll speed follows `input:touchpad:scroll_factor` and `input:scroll_factor`,
+  or the window's own `scroll_touchpad` / `scroll_mouse` rule when it has one.
 
 ## Options
 
